@@ -4,6 +4,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release versiyasi (masalan v1.0.0). Bo'sh qolsa — faqat sinov build"
+        required: false
 
 permissions:
   contents: write
@@ -29,6 +33,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
+          if [ -z "$KEYSTORE_B64" ] && [ -n "${{ inputs.version }}" ]; then echo "Release uchun imzolash kaliti kerak (secrets)"; exit 1; fi
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/release.jks
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
@@ -53,8 +58,11 @@ jobs:
           name: Oquvchilar-apk
           path: Oquvchilar.apk
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.version != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.version || github.ref_name }}
+          name: ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
           files: Oquvchilar.apk
           generate_release_notes: false
