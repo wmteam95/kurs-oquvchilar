@@ -1,10 +1,10 @@
-# O'quvchilar — kurs o'quvchilari va qarzlar uchun oflayn ilova
+# KS Students — kurs o'quvchilari va qarzlar uchun oflayn ilova
 
 Kursga yozilgan o'quvchilarni, ularning to'lovlari va qarzlarini yuritish uchun **internetsiz** ishlaydigan Android ilova.
 
 ## Yuklab olish
 
-👉 **[Oxirgi versiyani yuklab olish (APK)](../../releases/latest/download/Oquvchilar.apk)**
+👉 **[Oxirgi versiyani yuklab olish (APK)](../../releases/latest/download/KS-Students.apk)**
 
 Telefonda «Noma'lum manbalardan o'rnatish»ga ruxsat bering, so'ng APK'ni oching.
 

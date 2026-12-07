@@ -1,10 +1,10 @@
-/* O'quvchilar — oflayn kurs o'quvchilari ilovasi */
+/* KS Students — oflayn kurs o'quvchilari ilovasi */
 'use strict';
 
 const Cap = window.Capacitor;
 const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const P = (Cap && Cap.Plugins) || {};
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 /* ---------- yordamchilar ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -567,7 +567,7 @@ const actions = {
   notifyHour: () => numSetting('Eslatma soati (0–23)', 'notifyHour', 0, 23),
   donPct: () => numSetting('Ehson ulushi (%)', 'donationPct', 0, 100),
   testNotif: async () => { if (!isNative) { toast('Faqat telefonda ishlaydi'); return; } await askNotifPermission();
-    await P.LocalNotifications.schedule({ notifications: [{ id: 99, title: "O'quvchilar — sinov", body: 'Eslatmalar ishlayapti ✓', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); toast('5 soniyadan keyin eslatma keladi'); },
+    await P.LocalNotifications.schedule({ notifications: [{ id: 99, title: 'KS Students — sinov', body: 'Eslatmalar ishlayapti ✓', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); toast('5 soniyadan keyin eslatma keladi'); },
   goImport: () => { if (ui.tab !== 'settings') setTab('settings'); pickFile('import'); },
   restoreBackup: () => pickFile('restore'),
   exportXlsx: () => exportXlsx(),
@@ -588,7 +588,7 @@ async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new Text
 
 /* ---------- PIN ekrani ---------- */
 function lockView() {
-  return `<div class="lock">${ico('lock', 32, '#0E7C6B')}<div style="font-size:18px;font-weight:600">PIN kodni kiriting</div>
+  return `<div class="lock"><div style="width:64px;height:64px;border-radius:16px;background:#0E7C6B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;letter-spacing:-1px">KS</div><div style="font-size:18px;font-weight:600">PIN kodni kiriting</div>
   <div class="dots">${[0, 1, 2, 3].map(i => `<i class="${ui.pin.length > i ? 'on' : ''}"></i>`).join('')}</div>
   <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-act="pinKey" data-k="${k}" aria-label="${k === '⌫' ? "O'chirish" : k}">${k}</button>`).join('')}</div></div>`;
 }
@@ -711,12 +711,12 @@ async function shareFile(name, base64, mime, text) {
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`; };
 async function exportXlsx() {
   try { const b64 = XLSX.write(buildWorkbook(), { type: 'base64', bookType: 'xlsx' });
-    await shareFile(`Oquvchilar-${stamp()}.xlsx`, b64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', "O'quvchilar ro'yxati"); } catch (e) { console.error(e); toast('Eksportda xato: ' + e.message); }
+    await shareFile(`KS-Students-${stamp()}.xlsx`, b64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', "O'quvchilar ro'yxati"); } catch (e) { console.error(e); toast('Eksportda xato: ' + e.message); }
 }
 async function backup() {
   try { const json = JSON.stringify(Object.assign({}, db, { exportedAt: new Date().toISOString(), app: 'kurs-oquvchilar', settings: Object.assign({}, db.settings, { pinHash: null }) }));
     const b64 = btoa(unescape(encodeURIComponent(json)));
-    const ok = await shareFile(`oquvchilar-backup-${stamp()}.json`, b64, 'application/json', "O'quvchilar ilovasi backup");
+    const ok = await shareFile(`ks-students-backup-${stamp()}.json`, b64, 'application/json', 'KS Students backup');
     if (ok) { db.settings.lastBackup = today(); await saveDb(); render(); }
   } catch (e) { console.error(e); toast('Backupda xato: ' + e.message); }
 }

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">O\'quvchilar</string>
-    <string name="title_activity_main">O\'quvchilar</string>
+    <string name="app_name">KS Students</string>
+    <string name="title_activity_main">KS Students</string>
     <string name="package_name">uz.wmteam.kursoquvchilar</string>
     <string name="custom_url_scheme">uz.wmteam.kursoquvchilar</string>
 </resources>
