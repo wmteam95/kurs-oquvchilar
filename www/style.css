@@ -94,3 +94,13 @@ label.f input[readonly]{background:#F8F9FA}
 .keys{display:grid;grid-template-columns:repeat(3,72px);gap:14px}
 .keys button{height:72px;border-radius:36px;border:0;background:#fff;font-size:26px;font-weight:500}
 .foot{margin:18px 20px 0;display:flex;gap:8px;font-size:12px;color:var(--muted)}
+.datebtn{height:44px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font-size:15px;background:#fff;width:100%;text-align:left;color:var(--ink)}
+#picker-root .back{position:fixed;inset:0;background:rgba(21,23,28,.45);z-index:25;display:flex;align-items:flex-end}
+#picker-root .sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#picker-root select{height:40px;border:1px solid var(--border);border-radius:10px;padding:0 8px;font-size:15px;background:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal b{font-size:12px;color:var(--muted);font-weight:600;padding:6px 0}
+.cal button{height:42px;border:0;border-radius:21px;background:transparent;font-size:15px}
+.cal button.td{color:var(--acc);font-weight:700}
+.cal button.sel{background:var(--acc);color:#fff;font-weight:700}
+.set button:disabled{opacity:1}

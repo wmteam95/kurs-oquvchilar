@@ -4,7 +4,10 @@
 const Cap = window.Capacitor;
 const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const P = (Cap && Cap.Plugins) || {};
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
+const VPROJECTS_SYNC_URL = 'https://vprojects.uz/api/v1/sync/ks-students';
+const LOYIHALAR_URL = 'https://umaxmudov.uz/loyihalar';
+const TOKEN_KEY = 'vprojects_token';
 
 /* ---------- yordamchilar ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,7 +19,7 @@ const today = () => toISO(new Date());
 const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return toISO(d); };
 const addMonths = (s, n) => { const d = parseISO(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return toISO(d); };
 const diffDays = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000); // b - a
-const fmtDate = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; };
+const fmtDate = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
 const fmtMoney = n => Math.round(n || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
 const fmtShort = n => { n = n || 0; if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace('.', ',') + ' mln'; if (Math.abs(n) >= 1e3) return Math.round(n / 1e3) + ' ming'; return String(Math.round(n)); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -141,7 +144,7 @@ async function askNotifPermission() {
 /* ---------- holat va navigatsiya ---------- */
 const ui = { tab: 'home', stack: [], filter: 'active', search: '', sort: 'new', year: null, locked: false, pin: '' };
 function go(view) { ui.stack.push(view); render(); window.scrollTo(0, 0); }
-function back() { if ($('#modal-root').innerHTML) { closeModal(); return true; } if (ui.stack.length) { ui.stack.pop(); render(); return true; } if (ui.tab !== 'home') { ui.tab = 'home'; render(); return true; } return false; }
+function back() { if (picker.open) { closePicker(); return true; } if ($('#modal-root').innerHTML) { closeModal(); return true; } if (ui.stack.length) { ui.stack.pop(); render(); return true; } if (ui.tab !== 'home') { ui.tab = 'home'; render(); return true; } return false; }
 function setTab(t) { ui.tab = t; ui.stack = []; render(); window.scrollTo(0, 0); }
 
 function render() {
@@ -162,7 +165,7 @@ function navView() {
 /* ---------- Asosiy ---------- */
 function homeView() {
   const st = db.students; const d = new Date();
-  if (!st.length) return `<div class="screen"><div class="top"><div><div class="sub">${DAYS[d.getDay()]}, ${d.getDate()}-${MONTHS[d.getMonth()]}</div><h1>Asosiy</h1></div></div>
+  if (!st.length) return `<div class="screen"><div class="top"><div><div class="sub">${DAYS[d.getDay()]}, ${fmtDate(today())}</div><h1>Asosiy</h1></div></div>
   <div class="card"><div class="empty"><b>Hali o'quvchi yo'q</b>Sozlamalar → «Excel'dan import» orqali mavjud ro'yxatni yuklang yoki «O'quvchilar» bo'limida birinchi o'quvchini qo'shing.</div>
   <button class="btn" data-act="goImport">Excel'dan import qilish</button></div></div>`;
   const studying = st.filter(s => studentState(s) === 'active').length;
@@ -186,7 +189,7 @@ function homeView() {
   const rc = {}; st.forEach(s => { if (s.region) rc[s.region] = (rc[s.region] || 0) + 1; });
   const rk = Object.keys(rc).sort((a, b) => rc[b] - rc[a]).slice(0, 5); const rmax = rk.length ? rc[rk[0]] : 1;
   return `<div class="screen">
-  <div class="top"><div><div class="sub">${DAYS[d.getDay()]}, ${d.getDate()}-${MONTHS[d.getMonth()]}</div><h1>Asosiy</h1></div>
+  <div class="top"><div><div class="sub">${DAYS[d.getDay()]}, ${fmtDate(today())}</div><h1>Asosiy</h1></div>
   ${db.settings.pinHash ? `<button class="iconbtn round" data-act="lockNow" aria-label="Ilovani qulflash">${ico('lock', 20)}</button>` : ''}</div>
   <div class="kpis">
     <button class="kpi" data-act="filter" data-f="active"><div class="l">Hozir o'qiyapti</div><div class="v">${studying}</div><div class="s acc">+${newThisMonth} shu oy</div></button>
@@ -336,8 +339,8 @@ function formView(id) {
    ${s ? `<div class="small muted" style="margin-top:-6px">To'lovlar kartochkadagi «+ To'lov qo'shish» orqali kiritiladi</div>` : ''}
    <div class="row" id="debtbox" style="background:var(--warn-soft);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--warn)"><span>Qarz</span><b id="debtv">0 so'm</b></div>
    <div class="grid2">
-    <label class="f">A'zo bo'lgan kuni<input type="date" name="joinDate" value="${s ? s.joinDate : today()}"></label>
-    <label class="f">To'lash muddati<input type="date" name="dueDate" value="${course && course.dueDate ? course.dueDate : ''}"></label>
+    ${dateField("A'zo bo'lgan kuni", 'joinDate', s ? s.joinDate : today(), false)}
+    ${dateField("To'lash muddati", 'dueDate', course && course.dueDate ? course.dueDate : '', true)}
    </div>
    <div class="small muted" style="margin-top:-6px">Muddat kiritilmasa — avtomatik ${db.settings.defaultDueDays} kun</div>
    <label class="f">Izoh<textarea name="note" placeholder="Chegirma, promokod...">${esc(s ? s.note || '' : '')}</textarea></label>
@@ -478,9 +481,15 @@ function settingsView() {
    ${it('donPct', 'Daromaddan ulush', st.donationPct + '% ›')}${it('openDonations', 'Ehsonlar tarixi', db.donations.length + ' ta ›')}</div>
   <div class="sec">MA'LUMOTLAR</div><div class="set">
    ${it('goImport', "Excel'dan import", '›')}${it('exportXlsx', "Excel'ga eksport / shablon", '›')}${it('backup', 'Backup olish (Telegram / fayl)', (st.lastBackup ? 'oxirgi: ' + fmtDate(st.lastBackup) : 'hali yo\'q') + ' ›')}${it('restoreBackup', "Backup'dan tiklash", '›')}${it('openLists', "Ro'yxatlar: hudud, faoliyat", '›')}${it('wipe', "Barcha ma'lumotni o'chirish", '›', 'warn')}</div>
+  <div class="sec">VPROJECTS</div><div class="set">
+   ${it('token', 'vprojects tokeni', sync.tail ? '••••' + esc(sync.tail) + ' ›' : 'kiritilmagan ›')}
+   <button data-act="sync" ${!sync.tail || sync.busy ? 'disabled' : ''} style="color:${!sync.tail || sync.busy ? 'var(--muted)' : 'var(--acc)'};font-weight:600"><span>${sync.busy ? 'Yuborilmoqda…' : 'Sinxronlash'}</span></button>
+   <div style="padding:10px 16px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.4">${!sync.tail ? 'Avval tokenni kiriting' : st.lastSync ? 'Oxirgi sinxronlash: ' + fmtStamp(st.lastSync) : "Hali yuborilmagan"}<br>Faqat o'quvchilar soni va to'lovlar (ID, sana, summa) yuboriladi. Ism va boshqa shaxsiy ma'lumot yuborilmaydi.</div></div>
+  <div class="sec">MUALLIF</div><div class="set">
+   ${it('openLoyihalar', 'Boshqa loyihalarim', 'umaxmudov.uz ›')}</div>
   <div class="sec">XAVFSIZLIK</div><div class="set">
    ${it('setPin', st.pinHash ? "PIN kodni o'zgartirish" : "PIN kod o'rnatish", '›')}${st.pinHash ? it('removePin', "PIN kodni o'chirish", '›') : ''}</div>
-  <div class="foot">${ico('shield', 16, '#0E7C6B')}<span>Ilovada internet ruxsati yo'q. Barcha ma'lumot faqat shu telefonda saqlanadi. v${APP_VERSION}</span></div>
+  <div class="foot">${ico('shield', 16, '#0E7C6B')}<span>Ma'lumotlar faqat shu telefonda saqlanadi. Internetga faqat «Sinxronlash» bosilganda chiqiladi. v${APP_VERSION}</span></div>
   <input type="file" id="fileIn" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
   </div>`;
 }
@@ -511,6 +520,7 @@ function modal(title, body, onOk, okText = 'Saqlash', danger = false) {
 }
 function closeModal() { $('#modal-root').innerHTML = ''; }
 const confirmBox = (title, text, onOk, okText = 'Ha', danger = true) => modal(title, `<p style="margin:0;color:#3A4150;font-size:15px;line-height:1.45">${text}</p>`, onOk, okText, danger);
+const dateField = (l, n, v, allowEmpty) => `<label class="f">${l}<button type="button" class="datebtn" data-act="pickDate" data-name="${n}" data-empty="${allowEmpty ? 1 : ''}">${v ? fmtDate(v) : '<span class="muted">kk/oo/yyyy</span>'}</button><input type="hidden" name="${n}" value="${esc(v || '')}"></label>`;
 const field = (l, n, v = '', extra = '') => `<label class="f">${l}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
 
 /* ---------- harakatlar ---------- */
@@ -529,13 +539,13 @@ const actions = {
   year: (e, el) => { ui.year = el.dataset.y === 'all' ? 'all' : +el.dataset.y; render(); },
   lockNow: () => { ui.locked = true; ui.pin = ''; render(); },
   addPayment: (e, el) => { const sid = el.dataset.id; const d = studentDebt(sid);
-    modal("To'lov qo'shish", `${field("Summa, so'm", 'amount', fmtMoney(d), 'inputmode="numeric" data-money')}${field('Sana', 'date', today(), 'type="date"')}<div class="small muted">Qarz: ${fmtMoney(d)} so'm</div>`,
+    modal("To'lov qo'shish", `${field("Summa, so'm", 'amount', fmtMoney(d), 'inputmode="numeric" data-money')}${dateField('Sana', 'date', today(), false)}<div class="small muted">Qarz: ${fmtMoney(d)} so'm</div>`,
       async f => { const a = num(f.amount.value); if (!a) { toast('Summani kiriting'); return false; } await payTo(sid, a, f.date.value || today()); render(); toast("To'lov qo'shildi"); }); },
   delPayment: (e, el) => confirmBox("To'lovni o'chirish", "Bu to'lov yozuvi o'chiriladi. Davom etasizmi?", async () => { db.payments = db.payments.filter(p => p.id !== el.dataset.id); await saveDb(); render(); }, "O'chirish"),
   extend: (e, el) => { const s = S(el.dataset.id); const tp = (db.settings.tariffs.find(t => t.name === s.tariff) || {}).price || 0; const price = Math.round(tp * db.settings.extPercent / 100);
     const end = accessEnd(s); const t = today(); const base = end && end > t ? end : t; const newEnd = addMonths(base, db.settings.accessMonths);
     modal('Dostupni uzaytirish', `<div class="small muted">Hozirgi tugash: <b>${fmtDate(end)}</b> → yangi: <b>${fmtDate(newEnd)}</b><br>${end && end > t ? 'Dostup tugamagan — eski sanadan' : "Dostup tugagan — bugundan"} +${db.settings.accessMonths} oy.</div>
-     ${field("Uzaytirish narxi, so'm", 'price', fmtMoney(price), 'inputmode="numeric" data-money')}${field("To'landi, so'm", 'paid', fmtMoney(price), 'inputmode="numeric" data-money')}${field("Qarz bo'lsa — to'lash muddati", 'due', addDays(t, db.settings.defaultDueDays), 'type="date"')}`,
+     ${field("Uzaytirish narxi, so'm", 'price', fmtMoney(price), 'inputmode="numeric" data-money')}${field("To'landi, so'm", 'paid', fmtMoney(price), 'inputmode="numeric" data-money')}${dateField("Qarz bo'lsa — to'lash muddati", 'due', addDays(t, db.settings.defaultDueDays), false)}`,
       async f => { const pr = num(f.price.value), pd = num(f.paid.value); const ch = { id: uid(), studentId: s.id, kind: 'extension', date: t, amount: pr, dueDate: f.due.value || addDays(t, db.settings.defaultDueDays), newEnd };
         db.charges.push(ch); if (pd > 0) db.payments.push({ id: uid(), chargeId: ch.id, date: t, amount: pd }); if (pd < pr) askNotifPermission(); await saveDb(); render(); toast('Dostup uzaytirildi'); }, 'Uzaytirish'); },
   expel: (e, el) => { const s = S(el.dataset.id);
@@ -546,7 +556,7 @@ const actions = {
   delStudent: (e, el) => { const s = S(el.dataset.id); confirmBox("Butunlay o'chirish", `<b>${esc(s.name)}</b> va uning barcha to'lovlari butunlay o'chiriladi. Bu faqat xato kiritilgan yozuv uchun. Qaytarib bo'lmaydi.`, async () => {
     const cids = new Set(db.charges.filter(c => c.studentId === s.id).map(c => c.id)); db.payments = db.payments.filter(p => !cids.has(p.chargeId)); db.charges = db.charges.filter(c => !cids.has(c.id)); db.students = db.students.filter(x => x.id !== s.id);
     await saveDb(); ui.stack.pop(); render(); toast("O'chirildi"); }, "O'chirish"); },
-  addDonation: () => modal("Ehson qo'shish", `${field("Summa, so'm", 'amount', '', 'inputmode="numeric" data-money')}${field('Sana', 'date', today(), 'type="date"')}${field('Izoh', 'note')}`,
+  addDonation: () => modal("Ehson qo'shish", `${field("Summa, so'm", 'amount', '', 'inputmode="numeric" data-money')}${dateField('Sana', 'date', today(), false)}${field('Izoh', 'note')}`,
     async f => { const a = num(f.amount.value); if (!a) { toast('Summani kiriting'); return false; } db.donations.push({ id: uid(), date: f.date.value || today(), amount: a, note: f.note.value.trim() }); await saveDb(); render(); toast("Ehson qo'shildi"); }),
   delDonation: (e, el) => confirmBox("Ehsonni o'chirish", "Bu yozuv o'chiriladi.", async () => { db.donations = db.donations.filter(d => d.id !== el.dataset.id); await saveDb(); render(); }, "O'chirish"),
   openDonations: () => go({ name: 'donations' }), openLists: () => go({ name: 'lists' }),
@@ -586,6 +596,81 @@ function numSetting(title, key, min, max, hint = '') {
 }
 async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kurs:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 
+/* ---------- vprojects sinxronlash ---------- */
+// Token db ichida EMAS: alohida kalitda. Backup, eksport, tiklash va o'chirish unga tegmaydi.
+async function tokenGet() { try { return isNative ? (await P.Preferences.get({ key: TOKEN_KEY })).value : localStorage.getItem('ks_' + TOKEN_KEY); } catch (e) { return null; } }
+async function tokenSet(v) { if (isNative) await P.Preferences.set({ key: TOKEN_KEY, value: v }); else localStorage.setItem('ks_' + TOKEN_KEY, v); }
+async function tokenRemove() { if (isNative) await P.Preferences.remove({ key: TOKEN_KEY }); else localStorage.removeItem('ks_' + TOKEN_KEY); }
+const sync = { busy: false, tail: null };
+async function refreshTokenTail() { const t = await tokenGet(); sync.tail = t ? t.slice(-4) : null; }
+function syncPayload() {
+  return {
+    students_count: db.students.length,
+    active_students_count: db.students.filter(s => studentState(s) === 'active').length,
+    payments: db.payments.filter(p => p.amount > 0).map(p => ({ id: p.id, date: p.date, amount: Math.round(p.amount) })),
+    full: true
+  };
+}
+function fmtStamp(iso) { const d = new Date(iso); return `${fmtDate(toISO(d))}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+async function doSync() {
+  if (sync.busy) return;
+  const token = await tokenGet(); if (!token) { toast('Avval tokenni kiriting'); return; }
+  const http = Cap && Cap.Plugins && Cap.Plugins.CapacitorHttp;
+  if (!http) { toast('Sinxronlash faqat telefonda ishlaydi'); return; }
+  sync.busy = true; render();
+  const body = syncPayload(); let msg;
+  try {
+    const res = await http.request({ method: 'POST', url: VPROJECTS_SYNC_URL, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, data: body, connectTimeout: 20000, readTimeout: 20000 });
+    let data = res.data; if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = {}; } }
+    if (res.status === 200 && data && data.ok) {
+      db.settings.lastSync = new Date().toISOString(); await saveDb();
+      msg = `Yuborildi: ${data.payments_received ?? body.payments.length} to'lov (${data.payments_new ?? 0} yangi, ${data.payments_removed ?? 0} o'chirildi), ${body.students_count} o'quvchi / ${body.active_students_count} faol`;
+    } else if (res.status === 401) msg = "Token noto'g'ri. Sozlamalarda tokenni tekshiring";
+    else if (res.status === 503) msg = 'Serverda sinxronlash yoqilmagan';
+    else if (res.status === 422) msg = "Ma'lumot formati xato (server qabul qilmadi)";
+    else msg = "Internet yoki server bilan aloqa yo'q";
+  } catch (e) { msg = "Internet yoki server bilan aloqa yo'q"; }
+  sync.busy = false; render(); toast(msg);
+}
+actions.sync = () => doSync();
+actions.token = () => modal('vprojects tokeni', `${field(sync.tail ? 'Yangi token' : 'Token', 'tok', '', 'type="password" autocomplete="off" autocapitalize="off" spellcheck="false"')}
+  <div class="small muted">Token faqat shu telefonda saqlanadi. Backup va Excel eksportga tushmaydi.</div>
+  ${sync.tail ? `<button type="button" class="link" style="color:var(--warn);text-align:left;padding:0" data-act="tokenDel">Tokenni o'chirish</button>` : ''}`,
+  async f => { const v = f.tok.value.trim(); if (!v) { toast('Tokenni kiriting'); return false; } await tokenSet(v); await refreshTokenTail(); render(); toast('Token saqlandi'); });
+actions.tokenDel = async () => { await tokenRemove(); await refreshTokenTail(); closeModal(); render(); toast("Token o'chirildi"); };
+actions.openLoyihalar = async () => {
+  try { if (isNative && P.AppLauncher) await P.AppLauncher.openUrl({ url: LOYIHALAR_URL }); else window.open(LOYIHALAR_URL, '_blank'); }
+  catch (e) { toast("Brauzerni ochib bo'lmadi"); }
+};
+
+/* ---------- sana tanlagich (doim kun/oy/yil) ---------- */
+const picker = { open: false, btn: null, input: null, y: 0, m: 0, allowEmpty: false };
+function openPicker(btn) {
+  const input = btn.parentElement.querySelector('input[type=hidden]'); const cur = input.value || today();
+  const d = parseISO(cur); Object.assign(picker, { open: true, btn, input, y: d.getFullYear(), m: d.getMonth(), allowEmpty: !!btn.dataset.empty });
+  renderPicker();
+}
+function closePicker() { picker.open = false; $('#picker-root').innerHTML = ''; }
+function renderPicker() {
+  const { y, m } = picker; const sel = picker.input.value; const t = today();
+  const first = new Date(y, m, 1); const shift = (first.getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
+  const cells = []; for (let i = 0; i < shift; i++) cells.push('<span></span>');
+  for (let dd = 1; dd <= days; dd++) { const iso = `${y}-${pad(m + 1)}-${pad(dd)}`; cells.push(`<button type="button" class="${iso === sel ? 'sel' : ''} ${iso === t ? 'td' : ''}" data-act="pickDay" data-iso="${iso}" aria-label="${fmtDate(iso)}">${dd}</button>`); }
+  const ys = []; for (let k = y - 10; k <= y + 5; k++) ys.push(`<option value="${k}" ${k === y ? 'selected' : ''}>${k}</option>`);
+  $('#picker-root').innerHTML = `<div class="back pk" data-act="pickerBg"><div class="sheet" role="dialog" aria-modal="true" aria-label="Sana tanlash">
+   <div class="row" style="margin-bottom:12px"><button type="button" class="iconbtn round" data-act="pickMonth" data-d="-1" aria-label="Oldingi oy">${ico('back', 20)}</button>
+    <div style="display:flex;gap:8px"><select id="pkM" aria-label="Oy">${MONTHS.map((n, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${n}</option>`).join('')}</select><select id="pkY" aria-label="Yil">${ys.join('')}</select></div>
+    <button type="button" class="iconbtn round" data-act="pickMonth" data-d="1" aria-label="Keyingi oy" style="transform:scaleX(-1)">${ico('back', 20)}</button></div>
+   <div class="cal">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map(x => `<b>${x}</b>`).join('')}${cells.join('')}</div>
+   <div class="row" style="margin-top:14px;gap:8px"><button type="button" class="btn o" data-act="pickDay" data-iso="${t}">Bugun · ${fmtDate(t)}</button>${picker.allowEmpty ? `<button type="button" class="btn o" style="width:auto" data-act="pickDay" data-iso="">Tozalash</button>` : ''}<button type="button" class="btn o" style="width:auto" data-act="pickerClose">Bekor</button></div>
+  </div></div>`;
+}
+actions.pickDate = (e, el) => openPicker(el);
+actions.pickMonth = (e, el) => { picker.m += +el.dataset.d; if (picker.m < 0) { picker.m = 11; picker.y--; } if (picker.m > 11) { picker.m = 0; picker.y++; } renderPicker(); };
+actions.pickDay = (e, el) => { const iso = el.dataset.iso; picker.input.value = iso; picker.btn.innerHTML = iso ? fmtDate(iso) : '<span class="muted">kk/oo/yyyy</span>'; picker.input.dispatchEvent(new Event('change', { bubbles: true })); closePicker(); };
+actions.pickerClose = () => closePicker();
+actions.pickerBg = e => { if (e.target.classList.contains('pk')) closePicker(); };
+
 /* ---------- PIN ekrani ---------- */
 function lockView() {
   return `<div class="lock"><div style="width:64px;height:64px;border-radius:16px;background:#0E7C6B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;letter-spacing:-1px">KS</div><div style="font-size:18px;font-weight:600">PIN kodni kiriting</div>
@@ -603,6 +688,7 @@ let fileMode = 'import';
 function pickFile(mode) { fileMode = mode; setTimeout(() => { const i = $('#fileIn'); if (i) { i.value = ''; i.click(); } }, 50); }
 document.addEventListener('change', async e => {
   if (e.target.id === 'q') return;
+  if (e.target.id === 'pkM' || e.target.id === 'pkY') { picker.m = +$('#pkM').value; picker.y = +$('#pkY').value; renderPicker(); return; }
   if (e.target.id === 'sort') { ui.sort = e.target.value; renderStudentList(); return; }
   if (e.target.id !== 'fileIn' || !e.target.files[0]) return;
   const file = e.target.files[0];
@@ -727,12 +813,13 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const fn = actions[a.dataset.act]; if (!fn) return;
   if (a.tagName === 'INPUT') { fn(e, a); return; }
-  if (a.dataset.act === 'modalBg') { fn(e, a); return; }
+  if (a.dataset.act === 'modalBg' || a.dataset.act === 'pickerBg') { fn(e, a); return; }
   e.preventDefault(); fn(e, a);
 });
 
 async function init() {
   await loadDb();
+  await refreshTokenTail();
   if (db.settings.pinHash) ui.locked = true;
   render();
   if (isNative) {
@@ -740,7 +827,7 @@ async function init() {
     let hiddenAt = 0;
     P.App.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) hiddenAt = Date.now();
-      else if (db.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000) { ui.locked = true; ui.pin = ''; closeModal(); render(); }
+      else if (db.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000) { ui.locked = true; ui.pin = ''; closeModal(); closePicker(); render(); }
     });
     if (P.LocalNotifications) P.LocalNotifications.addListener('localNotificationActionPerformed', ev => { const sid = ev.notification && ev.notification.extra && ev.notification.extra.sid; if (sid && S(sid)) { ui.tab = 'debts'; ui.stack = [{ name: 'student', id: sid }]; render(); } });
     scheduleNotifications();
